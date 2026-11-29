@@ -137,3 +137,11 @@ dist
 # Vite logs files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Zensical - Python and generated files
+.venv/
+site/
+.cache/
+__pycache__/
+*.pyc
+*:Zone.Identifier
