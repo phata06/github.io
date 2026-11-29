@@ -5,6 +5,7 @@ site_author: NdiayeTecSolutions
 
 theme:
   name: material
+  variant: classic
   language: fr
   logo: assets/images/logo.png
   
