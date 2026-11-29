@@ -1,0 +1,115 @@
+
+/* ==========================================
+   NdiayeTecSolutions - Design personnalisé
+   ========================================== */
+
+/* Largeur générale du site */
+.md-grid {
+    max-width: 95%;
+}
+
+/* Page d'accueil : masquer la colonne de droite */
+body:has(.page-accueil) .md-sidebar--secondary {
+    display: none;
+}
+
+/* Page d'accueil : masquer la navigation latérale */
+body:has(.page-accueil) .md-sidebar--primary {
+    display: none;
+}
+
+/* Étendre le contenu de l'accueil */
+body:has(.page-accueil) .md-main__inner {
+    max-width: 1400px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+body:has(.page-accueil) .md-content {
+    max-width: 100%;
+    min-width: 0;
+}
+
+body:has(.page-accueil) .md-content__inner {
+    max-width: 100%;
+    padding-top: 2rem;
+}
+
+/* Titres */
+.page-accueil h1 {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--md-primary-fg-color);
+}
+
+.page-accueil h2 {
+    font-size: 1.6rem;
+    font-weight: 600;
+    margin-top: 2rem;
+}
+
+/* Cartes de formation */
+.page-accueil .grid.cards > ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.2rem;
+}
+
+.page-accueil .grid.cards > ul > li {
+    border-radius: 14px;
+    padding: 1.5rem;
+    transition: transform 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+.page-accueil .grid.cards > ul > li:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+/* Responsive : tablette et mobile */
+@media screen and (max-width: 900px) {
+    .page-accueil .grid.cards > ul {
+        grid-template-columns: 1fr;
+    }
+
+    .page-accueil h1 {
+        font-size: 1.8rem;
+    }
+
+    body:has(.page-accueil) .md-main__inner {
+        max-width: 100%;
+    }
+}
+
+
+
+
+/* Titres de la documentation en bleu */
+.md-typeset h1 {
+    color: #1565C0;
+    font-weight: 700;
+}
+
+.md-typeset h2 {
+    color: #1976D2;
+    font-weight: 600;
+}
+
+.md-typeset h3 {
+    color: #2196F3;
+    font-weight: 600;
+}
+
+/* Couleurs adaptées au mode sombre */
+[data-md-color-scheme="slate"] .md-typeset h1 {
+    color: #64B5F6;
+}
+
+[data-md-color-scheme="slate"] .md-typeset h2 {
+    color: #90CAF9;
+}
+
+[data-md-color-scheme="slate"] .md-typeset h3 {
+    color: #BBDEFB;
+}
+
