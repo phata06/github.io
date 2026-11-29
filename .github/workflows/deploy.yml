@@ -47,8 +47,12 @@ jobs:
         run: |
           mkdir -p public
 
-          cp -r css js includes sections docs public/
+          cp -r css js includes sections public/
           cp index.html mnd.html public/
+
+          if [ -d docs ]; then
+            cp -r docs public/
+          fi
 
           mkdir -p public/ndiayetecsolutions
 
