@@ -60,6 +60,7 @@ nav:
       - Chapitre 02 - Installation de Docker Engine: docker/chapitre-02.md
       - Chapitre 03 - Gestion des images et des conteneurs: docker/chapitre-03.md
       - Chapitre 04 - Gestion des réseaux Docker: docker/chapitre-04.md
+      - Chapitre 05 - Gestion des volumes et du stockage Docker: docker/chapitre-05.md
   - Linux:
       - Présentation: linux/index.md
   - DevOps:
