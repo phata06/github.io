@@ -1132,121 +1132,138 @@ Les principales différences sont les suivantes :
 
 
 
-## 4. Les différents types de stockage Docker
 
-Dans la section précédente, nous avons constaté que
-les données enregistrées dans la couche d'écriture
-d'un conteneur sont perdues lorsque celui-ci est
-supprimé.
+## 5. Création et gestion des volumes Docker
 
-Pour répondre aux différents besoins de stockage
-des applications, Docker propose trois principaux
-mécanismes de montage :
+Les volumes Docker constituent le mécanisme recommandé pour conserver les données applicatives indépendamment du cycle de vie des conteneurs.
 
-- Les volumes (Volumes).
-- Les montages de fichiers ou de répertoires (Bind Mounts).
-- Les montages temporaires en mémoire (tmpfs).
+Dans cette section, nous allons apprendre à créer, inspecter, monter et gérer des volumes Docker.
 
-### 4.1 Architecture générale du stockage Docker
+### 5.1 Comprendre les volumes Docker
+
+Un volume Docker est un espace de stockage géré directement par Docker.
+
+Contrairement à la couche d'écriture d'un conteneur, un volume possède son propre cycle de vie.
 
 ```mermaid
 flowchart TD
-    subgraph HOST["Serveur hôte Linux"]
-        subgraph CT["Conteneur Docker"]
-            A["Application"]
-            B["/data"]
-            C["/config"]
-            D["/cache"]
-            E["Writable Layer"]
-
-            A --> B
-            A --> C
-            A --> D
-            A --> E
-        end
-
-        F["Volume Docker"]
-        G["Répertoire de l'hôte"]
-        H["Mémoire RAM"]
-
-        B --> F
-        C --> G
-        D --> H
-    end
+    A["Conteneur Docker"] --> B["/data"]
+    B --> C["Volume : vol-formation"]
+    C --> D["Stockage du serveur hôte"]
 
     classDef container fill:#dbeafe,stroke:#2563eb,color:#1e40af
-    classDef volume fill:#dcfce7,stroke:#16a34a,color:#166534
-    classDef bind fill:#fef3c7,stroke:#d97706,color:#92400e
-    classDef memory fill:#f3e8ff,stroke:#9333ea,color:#6b21a8
-    classDef writable fill:#f1f5f9,stroke:#64748b,color:#334155
-
-    class A,B,C,D container
-    class F volume
-    class G bind
-    class H memory
-    class E writable
-```
-
-Les volumes, les Bind Mounts et les montages tmpfs
-permettent de stocker des données en dehors de la
-couche d'écriture du conteneur.
-
-Cependant, ils ne possèdent pas tous les mêmes
-caractéristiques de persistance et de gestion.
-
-### 4.2 Les volumes Docker (Volumes)
-
-Un volume Docker est un espace de stockage dont
-le cycle de vie est géré par Docker.
-
-Avec le driver `local` et la configuration standard
-de Docker sous Linux, les volumes sont généralement
-stockés dans le répertoire suivant :
-
-```text
-/var/lib/docker/volumes/
-```
-
-Chaque volume peut être monté dans un ou plusieurs
-conteneurs.
-
-#### Architecture d'un volume Docker
-
-```mermaid
-flowchart TD
-    subgraph CT["Conteneur Docker"]
-        A["Application"]
-        B["/data"]
-        A --> B
-    end
-
-    subgraph HOST["Stockage du serveur hôte"]
-        C["Volume vol-formation"]
-        D["/var/lib/docker/volumes/vol-formation/_data"]
-        E["formation.txt"]
-
-        C --> D
-        D --> E
-    end
-
-    B <-->|Lecture / Écriture| C
-
-    classDef container fill:#dbeafe,stroke:#2563eb,color:#1e40af
-    classDef volume fill:#dcfce7,stroke:#16a34a,color:#166534
+    classDef storage fill:#dcfce7,stroke:#16a34a,color:#166534
+    classDef host fill:#fef3c7,stroke:#d97706,color:#92400e
 
     class A,B container
-    class C,D,E volume
+    class C storage
+    class D host
 ```
 
-#### Exemple d'utilisation
+Les volumes présentent plusieurs avantages :
 
-Créer un volume :
+- Persistance des données après suppression des conteneurs.
+- Gestion du stockage par Docker.
+- Partage des données entre plusieurs conteneurs.
+- Possibilité de sauvegarder et de restaurer les données.
+- Séparation entre les applications et leurs données.
+
+### 5.2 Créer un volume Docker
+
+Créer un volume nommé `vol-formation` :
 
 ```bash
 docker volume create vol-formation
 ```
 
-Monter le volume dans un conteneur :
+Lister les volumes disponibles :
+
+```bash
+docker volume ls
+```
+
+Résultat attendu :
+
+```text
+DRIVER    VOLUME NAME
+local     vol-formation
+```
+
+Le driver `local` indique que nous utilisons le pilote de stockage local de Docker.
+
+### 5.3 Inspecter un volume Docker
+
+La commande `docker volume inspect` permet de consulter les caractéristiques d'un volume.
+
+```bash
+docker volume inspect vol-formation
+```
+
+Exemple de résultat :
+
+```json
+[
+    {
+        "Driver": "local",
+        "Labels": null,
+        "Mountpoint": "/var/lib/docker/volumes/vol-formation/_data",
+        "Name": "vol-formation",
+        "Options": null,
+        "Scope": "local"
+    }
+]
+```
+
+| Paramètre | Description |
+| --- | --- |
+| Driver | Pilote de stockage utilisé |
+| Mountpoint | Emplacement des données sur le serveur |
+| Name | Nom du volume |
+| Labels | Métadonnées associées au volume |
+| Options | Options du pilote de stockage |
+| Scope | Portée du volume |
+
+Afficher uniquement le chemin de stockage :
+
+```bash
+docker volume inspect vol-formation --format '{{.Mountpoint}}'
+```
+
+#### Vérifier le stockage physique
+
+Dans notre environnement de formation, Docker utilise un volume logique LVM dédié, monté sur `/var/lib/docker`.
+
+```bash
+sudo df -hT /var/lib/docker/volumes/vol-formation/_data
+```
+
+```bash
+findmnt /var/lib/docker
+```
+
+```mermaid
+flowchart TD
+    A["Conteneur Docker"] --> B["Volume vol-formation"]
+    B --> C["/var/lib/docker/volumes/vol-formation/_data"]
+    C --> D["/var/lib/docker"]
+    D --> E["LVM : vg_docker/lv_docker - 40 Gio"]
+
+    classDef container fill:#dbeafe,stroke:#2563eb,color:#1e40af
+    classDef storage fill:#dcfce7,stroke:#16a34a,color:#166534
+    classDef host fill:#fef3c7,stroke:#d97706,color:#92400e
+
+    class A container
+    class B,C storage
+    class D,E host
+```
+
+!!! info "Environnement professionnel"
+
+    Séparer le stockage Docker du système d'exploitation permet de limiter les risques de saturation de la partition racine.
+
+### 5.4 Monter un volume dans un conteneur
+
+Créer un conteneur Alpine utilisant le volume `vol-formation`.
 
 ```bash
 docker run -dit \
@@ -1255,380 +1272,200 @@ docker run -dit \
     alpine:latest sh
 ```
 
-Dans cet exemple :
+#### Explication de la commande
 
-| Élément | Description |
-|---|---|
-| `vol-formation` | Nom du volume Docker. |
-| `/data` | Point de montage dans le conteneur. |
-| `-v` | Option permettant de déclarer un montage. |
-| `alpine:latest` | Image utilisée pour créer le conteneur. |
+| Option | Description |
+| --- | --- |
+| `-d` | Exécuter le conteneur en arrière-plan |
+| `-i` | Maintenir l'entrée standard ouverte |
+| `-t` | Allouer un pseudo-terminal |
+| `--name` | Définir le nom du conteneur |
+| `-v` | Monter un volume |
+| `vol-formation` | Nom du volume Docker |
+| `/data` | Point de montage dans le conteneur |
 
-#### Caractéristiques des volumes
-
-- Création et gestion par Docker.
-- Persistance indépendante du cycle de vie du conteneur.
-- Possibilité de partage entre plusieurs conteneurs.
-- Possibilité de montage en lecture seule.
-- Possibilité de sauvegarde et de restauration.
-- Prise en charge de différents drivers de stockage.
-
-#### Cas d'utilisation
-
-| Application | Données stockées |
-|---|---|
-| MySQL | Fichiers de bases de données. |
-| PostgreSQL | Fichiers de bases de données. |
-| Grafana | Base interne et données applicatives. |
-| Prometheus | Métriques de supervision. |
-| Jenkins | Configuration et données de travail. |
-| Nextcloud | Données utilisateurs. |
-
-!!! tip "Recommandation"
-    Les volumes Docker constituent généralement
-    la solution recommandée pour conserver les
-    données persistantes générées par les applications
-    conteneurisées.
-
-### 4.3 Les Bind Mounts
-
-Un Bind Mount permet de monter directement un
-fichier ou un répertoire du serveur hôte dans
-un conteneur.
-
-Contrairement aux volumes Docker, le chemin
-source est explicitement défini sur le serveur
-hôte.
-
-Docker ne gère pas le cycle de vie des fichiers
-et répertoires sources.
-
-#### Architecture d'un Bind Mount
-
-```mermaid
-flowchart TD
-    subgraph CT["Conteneur Docker"]
-        A["Application Nginx"]
-        B["/usr/share/nginx/html"]
-        A --> B
-    end
-
-    subgraph HOST["Serveur hôte"]
-        C["/srv/formation-docker/html"]
-        D["index.html"]
-        C --> D
-    end
-
-    B <-->|Bind Mount| C
-
-    classDef container fill:#dbeafe,stroke:#2563eb,color:#1e40af
-    classDef bind fill:#fef3c7,stroke:#d97706,color:#92400e
-
-    class A,B container
-    class C,D bind
-```
-
-#### Exemple d'utilisation
-
-Créer un répertoire sur le serveur hôte :
+Vérifier que le conteneur fonctionne :
 
 ```bash
-sudo mkdir -p /srv/formation-docker/html
+docker ps
 ```
 
-Créer une page HTML :
+Inspecter le montage :
 
 ```bash
-echo "<h1>Formation Docker</h1>" | \
-    sudo tee /srv/formation-docker/html/index.html
+docker inspect stockage-vol1 --format '{{json .Mounts}}' | jq .
 ```
 
-Monter le répertoire dans un conteneur Nginx :
+Exemple de résultat :
+
+```json
+[
+    {
+        "Type": "volume",
+        "Name": "vol-formation",
+        "Source": "/var/lib/docker/volumes/vol-formation/_data",
+        "Destination": "/data",
+        "Driver": "local",
+        "Mode": "z",
+        "RW": true,
+        "Propagation": ""
+    }
+]
+```
+
+Le champ `Type` confirme qu'il s'agit d'un volume Docker.
+
+Le champ `RW` indique que le montage autorise la lecture et l'écriture.
+
+### 5.5 Créer des données dans un volume
+
+Créer un fichier depuis le conteneur :
 
 ```bash
-docker run -d \
-    --name nginx-bind \
-    -p 8080:80 \
-    -v /srv/formation-docker/html:/usr/share/nginx/html:ro \
-    nginx:alpine
+docker exec stockage-vol1 sh -c 'echo "Formation docker" > /data/formation.txt'
 ```
 
-| Élément | Description |
-|---|---|
-| `/srv/formation-docker/html` | Répertoire source sur le serveur hôte. |
-| `/usr/share/nginx/html` | Répertoire de destination dans le conteneur. |
-| `ro` | Montage en lecture seule. |
-| `8080:80` | Publication du port HTTP. |
+Vérifier le contenu :
 
-Le conteneur accède directement aux fichiers
-présents dans le répertoire du serveur hôte.
-
-Une modification du fichier `index.html` depuis
-le serveur hôte devient visible dans le conteneur.
-
-#### Caractéristiques des Bind Mounts
-
-- Accès direct aux fichiers du serveur hôte.
-- Dépendance au chemin source sur le serveur.
-- Modification possible depuis le serveur hôte.
-- Partage possible entre plusieurs conteneurs.
-- Possibilité de montage en lecture seule.
-- Persistance indépendante du cycle de vie du conteneur.
-
-#### Cas d'utilisation
-
-| Cas d'utilisation | Exemple |
-|---|---|
-| Développement | Monter le code source d'une application Django. |
-| Configuration | Monter un fichier `nginx.conf`. |
-| Contenu web | Monter des fichiers HTML. |
-| Scripts | Monter des scripts d'administration. |
-| Certificats TLS | Monter des certificats en lecture seule. |
-
-!!! warning "Sécurité"
-    Un Bind Mount accessible en écriture permet
-    au conteneur de modifier les fichiers du serveur
-    hôte, sous réserve des permissions applicables.
-
-    Il est recommandé de limiter les répertoires
-    montés et d'utiliser le mode lecture seule
-    lorsque l'application n'a pas besoin d'écrire.
-
-### 4.4 Les montages tmpfs
-
-Un montage tmpfs permet de stocker temporairement
-des données principalement dans la mémoire vive
-du serveur hôte.
-
-Contrairement aux volumes et aux Bind Mounts,
-les données d'un montage tmpfs ne sont pas
-conservées lorsque le conteneur est arrêté.
-
-#### Architecture d'un montage tmpfs
-
-```mermaid
-flowchart TD
-    subgraph CT["Conteneur Docker"]
-        A["Application"]
-        B["/cache"]
-        A --> B
-    end
-
-    subgraph HOST["Serveur hôte Linux"]
-        C["Mémoire RAM"]
-        D["Données temporaires"]
-        C --> D
-    end
-
-    B <-->|tmpfs| C
-
-    E["Arrêt du conteneur"]
-    F["Données du montage perdues"]
-
-    E --> F
-
-    classDef container fill:#dbeafe,stroke:#2563eb,color:#1e40af
-    classDef memory fill:#f3e8ff,stroke:#9333ea,color:#6b21a8
-    classDef deleted fill:#fee2e2,stroke:#dc2626,color:#991b1b
-
-    class A,B container
-    class C,D memory
-    class E,F deleted
+```bash
+docker exec stockage-vol1 ls -lah /data
 ```
 
-#### Exemple d'utilisation
+```bash
+docker exec stockage-vol1 cat /data/formation.txt
+```
 
-Créer un conteneur avec un montage tmpfs :
+Résultat attendu :
+
+```text
+Formation docker
+```
+
+#### Vérifier les données depuis le serveur hôte
+
+Récupérer le chemin du volume :
+
+```bash
+VOLUME_PATH=$(docker volume inspect vol-formation --format '{{.Mountpoint}}')
+```
+
+Afficher les fichiers :
+
+```bash
+sudo ls -lah "$VOLUME_PATH"
+```
+
+Lire le fichier :
+
+```bash
+sudo cat "$VOLUME_PATH/formation.txt"
+```
+
+Le fichier est accessible depuis le conteneur et depuis le serveur hôte.
+
+Il ne s'agit pas de deux copies différentes, mais des mêmes données accessibles à travers le montage.
+
+!!! warning "Bonne pratique"
+
+    L'accès direct au répertoire interne d'un volume doit rester réservé aux opérations de diagnostic.
+
+    Pour manipuler les données, privilégier les conteneurs utilisant le volume.
+
+### 5.6 Vérifier la persistance des données
+
+L'objectif est de démontrer que les données restent disponibles même après la suppression du conteneur.
+
+#### 5.6.1 Arrêter le conteneur
+
+```bash
+docker stop stockage-vol1
+```
+
+#### 5.6.2 Supprimer le conteneur
+
+```bash
+docker rm stockage-vol1
+```
+
+Vérifier que le conteneur a été supprimé :
+
+```bash
+docker ps -a
+```
+
+#### 5.6.3 Vérifier que le volume existe toujours
+
+```bash
+docker volume ls
+```
+
+Le volume `vol-formation` reste disponible malgré la suppression du conteneur.
+
+#### 5.6.4 Créer un nouveau conteneur
+
+Créer un deuxième conteneur en utilisant le même volume :
 
 ```bash
 docker run -dit \
-    --name stockage-tmpfs \
-    --tmpfs /cache:rw,size=64m \
+    --name stockage-vol2 \
+    -v vol-formation:/data \
     alpine:latest sh
 ```
 
-| Option | Description |
-|---|---|
-| `--tmpfs` | Créer un montage temporaire en mémoire. |
-| `/cache` | Point de montage dans le conteneur. |
-| `rw` | Autoriser la lecture et l'écriture. |
-| `size=64m` | Limiter la taille du montage à 64 Mio. |
+#### 5.6.5 Vérifier la récupération des données
 
-#### Caractéristiques des montages tmpfs
+```bash
+docker exec stockage-vol2 ls -lah /data
+```
 
-- Stockage temporaire principalement en mémoire vive.
-- Absence de persistance après l'arrêt du conteneur.
-- Taille maximale configurable.
-- Accès rapide aux données temporaires.
-- Montage propre au conteneur.
-- Disponible pour les conteneurs Linux.
+```bash
+docker exec stockage-vol2 cat /data/formation.txt
+```
 
-#### Cas d'utilisation
+Résultat attendu :
 
-| Cas d'utilisation | Description |
-|---|---|
-| Cache temporaire | Stocker des données recalculables. |
-| Fichiers temporaires | Stocker des fichiers intermédiaires. |
-| Traitements applicatifs | Manipuler des données non persistantes. |
-| Données de session temporaires | Stocker des sessions pouvant être perdues. |
+```text
+Formation docker
+```
 
-!!! warning "Consommation mémoire"
-    Un montage tmpfs consomme des ressources mémoire
-    sur le serveur hôte.
+Les données créées par le premier conteneur sont accessibles depuis le nouveau conteneur.
 
-    Il est recommandé de définir une taille maximale
-    afin de limiter les risques de saturation.
-
-!!! note "Mémoire et swap"
-    Selon la configuration du système Linux, les
-    données d'un montage tmpfs peuvent être déplacées
-    vers l'espace swap.
-
-    Un montage tmpfs ne garantit donc pas à lui seul
-    qu'aucune donnée ne sera écrite sur disque.
-
-### 4.5 Comparaison des mécanismes de stockage
-
-| Caractéristique | Volume | Bind Mount | tmpfs |
-|---|---|---|---|
-| Persistance après arrêt | Oui | Oui | Non |
-| Persistance après suppression du conteneur | Oui, sauf suppression du volume | Oui | Non |
-| Gestion du stockage par Docker | Oui | Non | Montage uniquement |
-| Emplacement | Géré par Docker | Chemin du serveur hôte | Mémoire / swap |
-| Partage entre conteneurs | Oui | Oui | Non |
-| Lecture seule | Oui | Oui | Oui |
-| Dépendance à un chemin hôte explicite | Non, en usage standard | Oui | Non |
-| Sauvegarde possible | Oui | Oui | Pas directement après arrêt |
-| Usage principal | Données persistantes | Configuration et développement | Données temporaires |
-
-### 4.6 Choisir le bon mécanisme de stockage
-
-Le choix du mécanisme de stockage dépend
-principalement de la nature des données et
-des besoins de l'application.
+#### 5.6.6 Architecture du cycle de vie
 
 ```mermaid
-flowchart TD
-    A["Besoin de stockage"]
-    B{"Les données doivent-elles persister ?"}
-    C{"Faut-il accéder directement à un chemin de l'hôte ?"}
-    D["Volume Docker"]
-    E["Bind Mount"]
-    F{"Stockage temporaire en mémoire souhaité ?"}
-    G["tmpfs"]
-    H["Writable Layer si adaptée"]
+flowchart LR
+    A["stockage-vol1<br/>Conteneur supprimé"]
+    B["vol-formation<br/>formation.txt"]
+    C["stockage-vol2<br/>Nouveau conteneur"]
 
-    A --> B
-    B -->|Oui| C
-    B -->|Non| F
+    A -. "Ancien montage" .-> B
+    C -->|"Montage /data"| B
 
-    C -->|Non| D
-    C -->|Oui| E
+    classDef deleted fill:#fee2e2,stroke:#dc2626,color:#991b1b
+    classDef storage fill:#dcfce7,stroke:#16a34a,color:#166534
+    classDef container fill:#dbeafe,stroke:#2563eb,color:#1e40af
 
-    F -->|Oui| G
-    F -->|Non| H
-
-    classDef decision fill:#dbeafe,stroke:#2563eb,color:#1e40af
-    classDef volume fill:#dcfce7,stroke:#16a34a,color:#166534
-    classDef bind fill:#fef3c7,stroke:#d97706,color:#92400e
-    classDef memory fill:#f3e8ff,stroke:#9333ea,color:#6b21a8
-
-    class A,B,C,F decision
-    class D volume
-    class E bind
-    class G memory
+    class A deleted
+    class B storage
+    class C container
 ```
 
-#### Exemples de choix en environnement professionnel
+#### 5.6.7 Synthèse des opérations
 
-| Besoin | Solution recommandée |
-|---|---|
-| Conserver les données PostgreSQL | Volume |
-| Conserver les données MySQL | Volume |
-| Développer une application Django | Bind Mount |
-| Monter une configuration Nginx | Bind Mount en lecture seule |
-| Monter des certificats TLS | Bind Mount en lecture seule |
-| Stocker un cache temporaire | tmpfs |
-| Stocker des fichiers intermédiaires en mémoire | tmpfs |
-| Conserver les données Grafana | Volume |
-
-### 4.7 Syntaxes des commandes de montage
-
-Docker propose plusieurs options pour déclarer
-les montages lors de la création d'un conteneur.
-
-#### Montage d'un volume
-
-Avec l'option `-v` :
-
-```bash
--v vol-formation:/data
-```
-
-Avec l'option `--mount` :
-
-```bash
---mount type=volume,source=vol-formation,target=/data
-```
-
-#### Montage d'un Bind Mount
-
-Avec l'option `-v` :
-
-```bash
--v /srv/application:/data
-```
-
-Avec l'option `--mount` :
-
-```bash
---mount type=bind,source=/srv/application,target=/data
-```
-
-#### Montage tmpfs
-
-Avec l'option `--tmpfs` :
-
-```bash
---tmpfs /cache:rw,size=64m
-```
-
-Avec l'option `--mount` :
-
-```bash
---mount type=tmpfs,target=/cache,tmpfs-size=67108864
-```
-
-Nous étudierons ces différentes syntaxes plus
-en détail dans les sections suivantes.
-
-### 4.8 Conclusion
-
-Docker propose plusieurs mécanismes permettant
-de dissocier le stockage des données de la
-couche d'écriture des conteneurs.
-
-Les principales différences sont les suivantes :
-
-- Les volumes sont gérés par Docker et adaptés
-  aux données persistantes des applications.
-- Les Bind Mounts permettent d'accéder directement
-  aux fichiers et répertoires du serveur hôte.
-- Les montages tmpfs permettent de stocker des
-  données temporaires principalement en mémoire.
-- Le choix du stockage dépend des besoins de
-  persistance, de sécurité et de portabilité.
+| Opération | Conteneur | Volume | Données |
+| --- | --- | --- | --- |
+| Création | Présent | Présent | Disponibles après écriture |
+| Arrêt | Arrêté | Présent | Conservées |
+| Suppression | Supprimé | Présent | Conservées |
+| Recréation avec le même volume | Nouveau | Présent | Récupérées |
 
 !!! success "À retenir"
-    Une architecture Docker bien conçue doit
-    permettre de remplacer les conteneurs sans
-    perdre les données importantes des applications.
 
-    Les volumes Docker constituent généralement
-    le premier choix pour le stockage persistant
-    des données applicatives.
+    Le cycle de vie d'un volume nommé est indépendant de celui du conteneur.
 
+    La suppression d'un conteneur ne supprime pas automatiquement son volume nommé.
 
+    Cette propriété permet de remplacer ou de mettre à jour une application sans perdre ses données persistantes.
 
 
 ### 5.7 Partager un volume entre plusieurs conteneurs
